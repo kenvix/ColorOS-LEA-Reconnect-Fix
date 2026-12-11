@@ -40,6 +40,8 @@
 
 本次采用了普通反编译和保留跳转关系的反编译输出，核对 `hasLeAudioProfile()` 与 `isMemberDevice()` 的返回分支。判断依据是实际分支关系。
 
+设备条目的可连接性还有另一处独立判断。`com.oplus.wirelesssettings.utils.d.h(CachedBluetoothDevice)` 只识别 A2DP、Headset、HID 和 Hearing Aid profile，没有识别 LeAudioProfile。`BluetoothDevicePreference.onClicked()` 在设备已经配对但未连接时调用这一方法；结果为 false 时，点击会被转到设备详情处理，不会执行缓存设备的连接方法。设备详情页又只在已经连接时显示断开操作，因此纯 LE Audio 设备可能出现可见但无法从界面重新连接的情况。
+
 **4. 主动断开后自动回连的过程。** 蓝牙设置中的 `CachedBluetoothDevice.disconnect()` 最终调用 `BluetoothDevice.disconnect()`，蓝牙服务随后执行 `AdapterService.disconnectAllEnabledProfiles(BluetoothDevice, int)`，断开各个已启用的 profile。
 
 本次直接调用这一整设备接口进行复现。接口返回成功，Java 状态机先从 `Connected` 进入 `Disconnecting`，再进入 `Disconnected`，随后又收到原生连接事件并恢复为 `Connected`。
@@ -87,6 +89,8 @@ UUID 列表缺失、没有 LE Audio UUID、设备类型为 BR/EDR 或 DUAL，以
 
 模块通过缓存中的 group ID 和成员集合检查同组设备；如果已经存在经典音频代表设备，或有同组设备无法确认为纯 LE Audio，则保留原有结果。系统仍负责实际的 CSIP 分组与成员管理。模块不更改设备类型、服务 UUID 或配对记录。
 
+对于设备条目的连接入口，模块对 `com.oplus.wirelesssettings.utils.d.h()` 添加结果处理：原结果为 false，但设备及已知同组缓存符合纯 LE Audio 条件时，返回可连接结果。点击随后继续使用系统原有的 `CachedBluetoothDevice.connect(true)` 过程。模块同时请求 Vector 对 `BluetoothDevicePreference.onClicked()` 取消已编译优化，以便该调用位置能够经过更新后的判断。此处依赖当前 WirelessSettings 的类名和方法签名。
+
 **8. 主动断开修复。** 在 `com.android.bluetooth` 进程中，模块在 `AdapterService.disconnectAllEnabledProfiles()` 执行前取得 LE Audio 服务和已知耳机组。只有请求设备及该组成员都符合纯 LE Audio 条件时，才对组内设备调用：
 
 ```java
@@ -111,7 +115,9 @@ LeAudioService.setEnabledState(device, false);
 
 通过蓝牙设置页面实际点击断开后，两只耳机在 15 秒观察期内均保持 `STATE_DISCONNECTED(0)`，连接策略均保持 `ALLOWED(100)`。模块日志记录了对两个组成员的 `AUTO_CONNECT_SUSPENDED` 操作。该观察时间已超过同一环境下未修复时约 4.8 秒和 6.3 秒的回连间隔。
 
-当前发行包完成了编译与打包。完整的界面手动重连过程尚无有效的验证记录；恢复自动连接状态的代码已实现。本报告不将该项列为已经通过的真机检查。
+进一步的接口测试中，整设备断开后约 6.6、16.7、31.8 和 61.8 秒，两只耳机均保持断开，连接策略仍为 100。随后调用 `BluetoothDevice.connect()`，两只耳机在约 9.5 秒内恢复连接；Vector 日志分别记录了两只耳机的 `AUTO_CONNECT_RESUMED`。接口测试覆盖了暂停和恢复原生组启用状态的过程。
+
+设备条目可连接性修复已完成编译。当前版本的界面手动重新连接仍需单独验证，接口重连成功的记录不作为这一界面操作已经通过的依据。
 
 **12. 系统层面的修复策略。** 若可以直接修改 ColorOS 源码，设备列表应依据实际分组中的代表设备与成员关系决定是否隐藏条目。缺少 A2DP 服务是纯 LE Audio 设备的正常特征，单独使用这一条件会造成错误分类。对于纯 LE Audio 耳机组，需要保留至少一个可以管理连接和配对的条目。
 

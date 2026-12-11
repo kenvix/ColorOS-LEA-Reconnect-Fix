@@ -52,7 +52,10 @@ if (-not (Test-Path -LiteralPath $keyStore)) {
     & $keytool -genkeypair -keystore $keyStore -storepass android -keypass android -alias leaudiofix -keyalg RSA -keysize 2048 -validity 3650 -dname 'CN=ColorOS LE Audio Fix Development' -noprompt
     Assert-NativeSuccess 'Development signing key creation'
 }
-$output = Join-Path $build 'coloros-leaudio-fix-0.1.0.apk'
+[xml]$manifest = Get-Content -LiteralPath (Join-Path $project 'AndroidManifest.xml') -Raw
+$version = $manifest.manifest.GetAttribute('versionName', 'http://schemas.android.com/apk/res/android')
+if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid APK version name' }
+$output = Join-Path $build "coloros-leaudio-fix-$version.apk"
 & $java -jar (Join-Path $buildTools 'lib\apksigner.jar') sign --ks $keyStore --ks-key-alias leaudiofix --ks-pass pass:android --key-pass pass:android --out $output (Join-Path $stage 'aligned.apk')
 Assert-NativeSuccess 'APK signing'
 Get-Item -LiteralPath $output | Select-Object FullName,Length

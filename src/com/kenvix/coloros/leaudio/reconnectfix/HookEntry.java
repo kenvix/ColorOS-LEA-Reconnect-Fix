@@ -9,6 +9,8 @@ import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.XposedHelpers;
 import de.robv.android.xposed.callbacks.XC_LoadPackage;
 import java.lang.reflect.Method;
+import java.lang.reflect.Member;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -21,6 +23,7 @@ import java.util.UUID;
 public final class HookEntry implements IXposedHookLoadPackage {
     private static final String TAG = "LeAudioColorOSFix";
     private final Set<String> visibleLogged = new HashSet<>();
+    private final Set<String> connectableLogged = new HashSet<>();
 
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam param) {
@@ -29,6 +32,7 @@ public final class HookEntry implements IXposedHookLoadPackage {
                 installConnectionHooks(param.classLoader);
             } else if ("com.oplus.wirelesssettings".equals(param.packageName)) {
                 installVisibilityHook(param.classLoader);
+                installConnectabilityHook(param.classLoader);
             }
         } catch (Throwable error) {
             failure("INSTALL_FAILED " + param.packageName, error);
@@ -135,6 +139,42 @@ public final class HookEntry implements IXposedHookLoadPackage {
             if (members instanceof Collection) pending.addAll((Collection<?>) members);
         }
         return false;
+    }
+
+    private void installConnectabilityHook(ClassLoader loader) throws Exception {
+        Class<?> cached = XposedHelpers.findClass("com.android.settingslib.bluetooth.CachedBluetoothDevice", loader);
+        Class<?> utilities = XposedHelpers.findClass("com.oplus.wirelesssettings.utils.d", loader);
+        Method connectable = utilities.getDeclaredMethod("h", cached);
+        if (connectable.getReturnType() != boolean.class || !Modifier.isStatic(connectable.getModifiers())) {
+            throw new IllegalStateException("Unexpected connectability predicate");
+        }
+        XposedBridge.hookMethod(connectable, new XC_MethodHook() {
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                if (param.hasThrowable() || !Boolean.FALSE.equals(param.getResult())) return;
+                try {
+                    Object cachedDevice = param.args[0];
+                    if (cachedDevice == null) return;
+                    BluetoothDevice device = (BluetoothDevice) XposedHelpers.callMethod(cachedDevice, "getDevice");
+                    if (!isPure(device) || hasClassicGroupPeer(cachedDevice)) return;
+                    param.setResult(true);
+                    synchronized (connectableLogged) {
+                        if (connectableLogged.add(device.getAddress())) info("PURE_LE_DEVICE_CONNECTABLE " + suffix(device));
+                    }
+                } catch (Throwable error) {
+                    failure("CONNECTABILITY_CHECK_FAILED", error);
+                }
+            }
+        });
+        try {
+            Class<?> preference = XposedHelpers.findClass("com.android.settings.bluetooth.BluetoothDevicePreference", loader);
+            Method onClicked = preference.getDeclaredMethod("onClicked");
+            Method deoptimize = XposedBridge.class.getDeclaredMethod("deoptimizeMethod", Member.class);
+            deoptimize.invoke(null, onClicked);
+        } catch (Throwable error) {
+            failure("CONNECTABILITY_CALLER_DEOPT_FAILED", error);
+        }
+        info("CONNECTABILITY_HOOK_INSTALLED");
     }
 
     private static boolean isPure(BluetoothDevice device) {
