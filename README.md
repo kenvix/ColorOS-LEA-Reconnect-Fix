@@ -2,7 +2,7 @@
 
 修复 ColorOS 中纯 LE Audio 耳机从蓝牙设置消失，以及主动断开后自动重新连接的问题。
 
-包名：`com.kenvix.coloros.leaudio.reconnectfix`。版本：`0.1.1`。
+包名：`com.kenvix.coloros.leaudio.reconnectfix`。版本：`0.1.2`。
 
 模块通过 Xposed 在系统进程和设置应用中修改相关方法。设备识别使用原有类型和 UUID，连接控制调用系统的 `setEnabledState()` 接口。
 
@@ -12,7 +12,7 @@
 
 **适用环境。** 当前适配依据是一加 12（PJD110）、ColorOS `PJD110_17.0.0.100(CN01)`、Android 17，以及 Moondrop Golden Ages 2 的 LE Audio 模式。该环境同时启用了 LE Audio Native Filter 0.8.17。模块依赖这一系统版本中的具体 Java 方法与字段；其他版本需要确认这些接口是否一致。
 
-**安装。** 下载并安装 [coloros-leaudio-fix-0.1.1.apk](dist/coloros-leaudio-fix-0.1.1.apk)，在 Vector 中启用模块，并选择以下两个作用范围：
+**安装。** 下载并安装 [coloros-leaudio-fix-0.1.2.apk](dist/coloros-leaudio-fix-0.1.2.apk)，在 Vector 中启用模块，并选择以下两个作用范围：
 
 - `com.android.bluetooth`
 - `com.oplus.wirelesssettings`
@@ -34,6 +34,7 @@
 ./build.ps1 -Sdk 'C:\Android\Sdk' -Jdk 'C:\Java\jdk-17'
 ```
 
-也可通过 `ANDROID_SDK_ROOT`、`ANDROID_HOME` 和 `JAVA_HOME` 指定工具目录。首次构建会从 Xposed 官方仓库下载 API 82 编译依赖。生成的 APK 位于 `build/coloros-leaudio-fix-0.1.1.apk`。开发签名密钥保存在 `build/development.jks`，不提交到 Git；后续安装更新时应保留同一密钥。
+也可通过 `ANDROID_SDK_ROOT`、`ANDROID_HOME` 和 `JAVA_HOME` 指定工具目录。首次构建会从 Xposed 官方仓库下载 API 82 编译依赖。生成的 APK 位于 `build/coloros-leaudio-fix-0.1.2.apk`。开发签名密钥保存在 `build/development.jks`，不提交到 Git；后续安装更新时应保留同一密钥。
 
 **技术资料。** [详细分析报告与修复策略](docs/analysis.zh-CN.md) 说明了故障发生过程、修改位置、兼容条件和验证范围。`tests/DeviceRulesTest.java` 包含纯 LE Audio 设备分类测试。
+

@@ -69,6 +69,15 @@ public final class HookEntry implements IXposedHookLoadPackage {
                     failure("CONNECT_PREPARE_FAILED", error);
                 }
             }
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                if (param.hasThrowable() || !Integer.valueOf(0).equals(param.getResult())) return;
+                try {
+                    connectPureGroup(param.thisObject, (BluetoothDevice) param.args[0]);
+                } catch (Throwable error) {
+                    failure("EXPLICIT_LE_CONNECT_FAILED", error);
+                }
+            }
         });
         info("CONNECTION_HOOKS_INSTALLED");
     }
@@ -94,6 +103,30 @@ public final class HookEntry implements IXposedHookLoadPackage {
             }
             enabled.invoke(service, member, enable);
             info((enable ? "AUTO_CONNECT_RESUMED " : "AUTO_CONNECT_SUSPENDED ") + suffix(member));
+        }
+    }
+
+    private void connectPureGroup(Object adapter, BluetoothDevice device) {
+        if (!isPure(device)) return;
+        Object optional = XposedHelpers.callMethod(adapter, "getLeAudioService");
+        Object service = optional instanceof Optional ? ((Optional<?>) optional).orElse(null) : optional;
+        if (service == null) return;
+        Set<BluetoothDevice> members = new LinkedHashSet<>();
+        members.add(device);
+        Object group = XposedHelpers.callMethod(service, "getGroupDevices", device);
+        if (group instanceof Collection) {
+            for (Object member : (Collection<?>) group) {
+                if (!(member instanceof BluetoothDevice) || !isPure((BluetoothDevice) member)) return;
+                members.add((BluetoothDevice) member);
+            }
+        }
+        for (BluetoothDevice member : members) {
+            int policy = ((Number) XposedHelpers.callMethod(service, "getConnectionPolicy", member)).intValue();
+            int state = ((Number) XposedHelpers.callMethod(service, "getConnectionState", member)).intValue();
+            if (policy == 100 && state == 0) {
+                Object accepted = XposedHelpers.callMethod(service, "connect", member);
+                info("EXPLICIT_LE_CONNECT " + suffix(member) + " accepted=" + accepted);
+            }
         }
     }
 
