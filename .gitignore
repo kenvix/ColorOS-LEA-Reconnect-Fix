@@ -1,0 +1,8 @@
+/build/
+/deps/
+/test-classes/
+*.jks
+*.keystore
+*.idsig
+*.class
+*.dex
