@@ -1,7 +1,1 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string-array name="xposed_scope">
-        <item>com.android.bluetooth</item>
-        <item>com.oplus.wirelesssettings</item>
-    </string-array>
-</resources>
+<resources><string name="description">显示纯 LE Audio 耳机，并在主动断开后暂停自动连接。</string></resources>

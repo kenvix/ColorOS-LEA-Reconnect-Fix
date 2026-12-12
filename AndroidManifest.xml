@@ -1,13 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.kenvix.coloros.leaudio.reconnectfix" android:versionCode="3" android:versionName="0.1.2">
+    package="com.kenvix.coloros.leaudio.reconnectfix" android:versionCode="4" android:versionName="0.2.0">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="32" />
-    <application android:label="ColorOS LE Audio Fix" android:allowBackup="false" android:hasCode="true">
-        <meta-data android:name="xposedmodule" android:value="true" />
-        <meta-data android:name="xposeddescription" android:value="显示纯 LE Audio 耳机，并在主动断开后暂停自动连接。" />
-        <meta-data android:name="xposedminversion" android:value="82" />
-        <meta-data android:name="xposedscope" android:resource="@array/xposed_scope" />
-    </application>
+    <application android:description="@string/description" android:label="ColorOS LE Audio Fix" android:allowBackup="false" android:hasCode="true">
+        </application>
 </manifest>
-
-

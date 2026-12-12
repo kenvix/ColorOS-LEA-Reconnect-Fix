@@ -105,23 +105,24 @@ LeAudioService.setEnabledState(device, false);
 
 暂停状态属于当前蓝牙服务会话。蓝牙服务重新初始化时，系统仍按照保存的连接策略恢复正常行为。当前补丁覆盖整设备连接与断开接口；第三方应用直接操作单独的 profile 接口时，需要另行检查其调用过程。
 
-**10. Vector 兼容方式。** 模块实现 `IXposedHookLoadPackage`，使用 `XposedBridge.hookMethod()` 和 `XC_MethodHook`。这些属于 Legacy Xposed API 82。Vector 官方说明同时支持 Legacy Xposed API 和 Modern libxposed API，本模块通过其 Legacy 兼容层加载。
+**10. Vector 模块实现。** 从 0.2.0 起，模块使用 Kotlin 和 [libxposed API 102](https://github.com/libxposed/api)。入口类继承 XposedModule，在 onPackageReady 中使用目标应用的类加载器查找方法。每个回调调用一次 chain.proceed()，保留原方法的执行顺序和异常传递方式。模块直接调用 deoptimize() 处理设置应用中的 onClicked()。
+
+模块按运行时类型和成员签名缓存反射结果，并复用预先构造的服务 UUID。每次判断时仍读取设备当前的 UUID、分组和连接状态，以免沿用过期信息。
 
 作用范围只包含 `com.android.bluetooth` 和 `com.oplus.wirelesssettings`。安装时检查预期方法的参数与返回类型，运行时在 hook 内处理反射异常。若对应检查失败，模块记录日志，并保留系统原有处理过程。
 
-正式包名为 `com.kenvix.coloros.leaudio.reconnectfix`。Java 入口为 `com.kenvix.coloros.leaudio.reconnectfix.HookEntry`，通过 `assets/xposed_init` 声明；AndroidManifest 同时声明模块信息与推荐作用范围。
+正式包名为 `com.kenvix.coloros.leaudio.reconnectfix`。入口类为 `com.kenvix.coloros.leaudio.reconnectfix.HookEntry`。Vector 从 `META-INF/xposed/` 目录中的 `java_init.list`、`module.prop` 和 `scope.list` 分别读取入口类、API 版本和作用范围。
 
-**11. 已有验证记录。** 修复逻辑已经在上述设备和 Vector 2.2 中加载。修复后，蓝牙设置显示 LE Audio 设备条目，并可以进入设备详情页查看 LC3、使用状态和断开操作。
+**11. 已有验证记录。** 以下真机记录来自 0.1 系列，测试环境为上述设备和 Vector 2.2。修复后，蓝牙设置显示 LE Audio 设备条目，并可以进入设备详情页查看 LC3、使用状态和断开操作。
 
 通过蓝牙设置页面实际点击断开后，两只耳机在 15 秒观察期内均保持 `STATE_DISCONNECTED(0)`，连接策略均保持 `ALLOWED(100)`。模块日志记录了对两个组成员的 `AUTO_CONNECT_SUSPENDED` 操作。该观察时间已超过同一环境下未修复时约 4.8 秒和 6.3 秒的回连间隔。
 
 进一步的接口测试中，整设备断开后约 6.6、16.7、31.8 和 61.8 秒，两只耳机均保持断开，连接策略仍为 100。随后调用 `BluetoothDevice.connect()`，两只耳机在约 9.5 秒内恢复连接；Vector 日志分别记录了两只耳机的 `AUTO_CONNECT_RESUMED`。接口测试覆盖了暂停和恢复原生组启用状态的过程。
 
-设备条目可连接性修复已完成编译。当前版本的界面手动重新连接仍需单独验证，接口重连成功的记录不作为这一界面操作已经通过的依据。
+0.2.0 已通过 23 项设备识别测试。点击蓝牙设置中的设备条目后能否恢复连接，仍需在手机上验证。
 
 **12. 系统层面的修复策略。** 若可以直接修改 ColorOS 源码，设备列表应依据实际分组中的代表设备与成员关系决定是否隐藏条目。缺少 A2DP 服务是纯 LE Audio 设备的正常特征，单独使用这一条件会造成错误分类。对于纯 LE Audio 耳机组，需要保留至少一个可以管理连接和配对的条目。
 
 连接管理应明确处理用户主动断开。发出主动断开请求前，应暂停该组的原生自动连接，并取消或限制已经安排的后台连接操作；处理本地主动终止结果时，也应检查当前是否仍允许自动恢复。用户明确重新连接后，再根据保存的连接偏好恢复自动连接。
 
-在后续系统版本中，建议覆盖单只与双只耳机、已有与未知分组、纯 LE 与双模设备、组内经典蓝牙代表设备、主动断开后持续广播、蓝牙服务重启，以及设置页面与第三方应用的不同连接接口。独立补丁采用 Java hook 实现当前版本的修复；系统实现可以直接维护这些状态和分组条件。
-
+在后续系统版本中，建议覆盖单只与双只耳机、已有与未知分组、纯 LE 与双模设备、组内经典蓝牙代表设备、主动断开后持续广播、蓝牙服务重启，以及设置页面与第三方应用的不同连接接口。独立补丁通过 Vector 拦截相关方法。系统实现可以直接维护这些状态和分组条件。

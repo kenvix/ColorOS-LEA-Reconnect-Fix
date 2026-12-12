@@ -1,0 +1,3 @@
+-keep class com.kenvix.coloros.leaudio.reconnectfix.HookEntry { public *; }
+-dontwarn org.jetbrains.annotations.**
+-dontwarn androidx.annotation.**
